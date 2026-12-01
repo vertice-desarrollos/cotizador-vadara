@@ -1,0 +1,71 @@
+/* Cálculo del cotizador. Mismas fórmulas que el Cotizador SI de Excel. */
+(function (root) {
+  "use strict";
+
+  function pmt(tasaAnual, meses, monto) {
+    var r = tasaAnual / 12;
+    if (!r) return monto / meses;
+    return (monto * r) / (1 - Math.pow(1 + r, -meses));
+  }
+
+  /* Matriz del Tablero de Control: precio por m² según nivel y vista. */
+  function precioM2(P, nivel, vista) {
+    var base = P.precioM2 * Math.pow(1 + P.incNivel, nivel - P.niveles[0]);
+    return base * (1 + (P.vistas[vista] || 0));
+  }
+
+  /* Cotización manual: área que no está en el inventario. */
+  function unidadManual(P, e) {
+    var m = P.manual;
+    var area = e.int + e.balc;
+    var m2 = precioM2(P, e.nivel, e.vista);
+    var unidad = m2 * area;
+    var parqueos = m.parq * P.precioParqueo;
+    var bodega = m.bodA * P.precioBodegaM2;
+    var base = unidad + parqueos + bodega;
+    var conHonorarios = base * (1 + P.honorarios);
+    var iva = conHonorarios * P.porcionIVA * P.iva;
+    var timbre = conHonorarios * P.porcionTimbre * P.timbre;
+    return {
+      manual: true,
+      apto: "Nivel " + e.nivel + " - Manual " + area.toFixed(2) + " m²",
+      tipo: "Manual", nivel: e.nivel, vista: e.vista, estado: "Disponible",
+      int: e.int, balc: e.balc, terr: 0, adic: 0, total: area,
+      bodA: m.bodA, hab: m.hab, parq: m.parq, bod: m.bod,
+      parqA: m.parq * P.areaParqueo,
+      iva: iva, timbre: timbre,
+      precio: conHonorarios + iva + timbre + P.aumentoDescuento
+    };
+  }
+
+  function cotizar(P, u, o) {
+    var extras = o.extras || 0;
+    var total = u.precio + extras;
+    var enganche = total * o.enganchePct;
+    var fraccionar = enganche - P.reserva;
+    var saldo = total - enganche;
+    return {
+      precioLista: u.precio,
+      extras: extras,
+      total: total,
+      enganchePct: o.enganchePct,
+      enganche: enganche,
+      reserva: P.reserva,
+      fraccionar: fraccionar,
+      cuotas: o.cuotas,
+      cuotaEnganche: o.cuotas > 0 ? fraccionar / o.cuotas : 0,
+      saldo: saldo,
+      tasa: P.tasa,
+      areaTotal: u.total + u.parqA + u.bodA,
+      sinImpuestos: total - u.iva - u.timbre,
+      financiamiento: P.plazos.map(function (a) {
+        var c = pmt(P.tasa, a * 12, saldo);
+        return { anios: a, cuota: c, ingreso: c * P.factorIngreso };
+      })
+    };
+  }
+
+  var api = { pmt: pmt, precioM2: precioM2, unidadManual: unidadManual, cotizar: cotizar };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.Calc = api;
+})(typeof window !== "undefined" ? window : this);

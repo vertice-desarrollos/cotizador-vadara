@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cotizador Vadara</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0d1f30">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono-192.png">
+<link rel="apple-touch-icon" href="icono-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vadara">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: panel de captura a la izquierda, la cotización como hoja a la derecha; en teléfono se apilan. */
+:root {
+  --fondo: #eef1f4;
+  --panel: #ffffff;
+  --tinta: #0d1f30;
+  --tinta-2: #51606e;
+  --linea: #d5dbe1;
+  --marca: #0d1f30;
+  --acento: #1f6f8b;
+  --campo: #f6f8fa;
+  --ok: #1d7a4c;
+  --alerta: #a35a00;
+  --critico: #b3261e;
+  --hoja: #ffffff;
+  --display: "Red Hat Display", "Avenir Next", "Segoe UI", sans-serif;
+  --texto: "Red Hat Text", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --fondo: #0b141c; --panel: #131f2a; --tinta: #e8eef3; --tinta-2: #9fb0bf; --linea: #2a3a48;
+    --marca: #e8eef3; --acento: #6cc3dd; --campo: #0f1a24; --ok: #5fcf96; --alerta: #f0b25a; --critico: #ff8a80;
+    --hoja: #16232f; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --fondo: #0b141c; --panel: #131f2a; --tinta: #e8eef3; --tinta-2: #9fb0bf; --linea: #2a3a48;
+  --marca: #e8eef3; --acento: #6cc3dd; --campo: #0f1a24; --ok: #5fcf96; --alerta: #f0b25a; --critico: #ff8a80;
+  --hoja: #16232f; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--fondo); color: var(--tinta); font-family: var(--texto); font-size: 15px; line-height: 1.45; }
+.num { font-variant-numeric: tabular-nums; }
+header.barra { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 14px 20px; background: var(--panel); border-bottom: 1px solid var(--linea); }
+header.barra img { height: 44px; width: auto; display: block; }
+.logo-oscuro { filter: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .logo-oscuro { filter: brightness(0) invert(1); } }
+:root[data-theme="dark"] .logo-oscuro { filter: brightness(0) invert(1); }
+header.barra h1 { font-family: var(--display); font-weight: 800; font-size: 19px; letter-spacing: .02em; margin: 0; flex: 1 1 auto; }
+.estado { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: var(--tinta-2); }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--linea); background: var(--campo); font-weight: 600; font-size: 12.5px; color: var(--tinta); }
+.pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--tinta-2); }
+.pill.ok::before { background: var(--ok); }
+.pill.alerta::before { background: var(--alerta); }
+.pill.critico::before { background: var(--critico); }
+main { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 20px; padding: 20px; max-width: 1280px; margin: 0 auto; align-items: start; }
+@media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); padding: 16px; } }
+.gate { display: grid; justify-content: center; padding: 48px 16px; }
+.gate .panel { width: min(360px, 100%); }
+.panel { background: var(--panel); border: 1px solid var(--linea); border-radius: 10px; padding: 16px; display: grid; gap: 14px; }
+.captura { display: grid; gap: 14px; }
+.panel h2 { font-family: var(--display); font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin: 0; color: var(--tinta-2); }
+.fila { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fila.tres { grid-template-columns: 1fr 1fr 1fr; }
+label, .campo { display: grid; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--tinta-2); min-width: 0; }
+input, select, textarea { font: inherit; color: var(--tinta); background: var(--campo); border: 1px solid var(--linea); border-radius: 7px; padding: 9px 10px; width: 100%; min-width: 0; }
+textarea { resize: vertical; min-height: 64px; }
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.seg { display: inline-grid; grid-auto-flow: column; border: 1px solid var(--linea); border-radius: 7px; overflow: hidden; }
+.seg button { font: inherit; font-weight: 600; padding: 8px 14px; border: 0; background: var(--campo); color: var(--tinta-2); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--marca); color: var(--panel); }
+.aviso { border-radius: 8px; padding: 10px 12px; font-size: 13.5px; border: 1px solid var(--linea); border-left: 4px solid var(--alerta); background: var(--campo); }
+.aviso.critico { border-left-color: var(--critico); }
+.aviso[hidden] { display: none; }
+.asesor { border: 1px dashed var(--acento); }
+.asesor .cifra { font-family: var(--display); font-weight: 800; font-size: 24px; }
+.asesor small { color: var(--tinta-2); }
+.acciones { display: grid; gap: 8px; }
+.btn { font: inherit; font-weight: 700; font-family: var(--display); letter-spacing: .02em; padding: 12px 16px; border-radius: 8px; border: 1px solid var(--marca); background: var(--marca); color: var(--panel); cursor: pointer; }
+.btn.sec { background: transparent; color: var(--tinta); border-color: var(--linea); }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.msg { font-size: 13px; color: var(--tinta-2); min-height: 1.2em; }
+/* Hoja de cotización */
+.hoja { background: var(--hoja); border: 1px solid var(--linea); border-radius: 10px; padding: clamp(16px, 3vw, 36px); display: grid; gap: 18px; }
+.hoja-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; border-bottom: 2px solid var(--marca); padding-bottom: 12px; }
+.hoja-top img { height: 64px; width: auto; }
+.hoja-top .tit { text-align: right; }
+.hoja-top .tit b { display: block; font-family: var(--display); font-weight: 800; font-size: 20px; letter-spacing: .04em; text-wrap: balance; }
+.hoja > *, main > *, .captura > *, .panel > * { min-width: 0; }
+.hoja h3 { font-family: var(--display); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--tinta-2); margin: 0 0 6px; }
+.datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 18px; }
+.dato span { display: block; font-size: 11.5px; color: var(--tinta-2); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+.dato b { font-weight: 600; overflow-wrap: anywhere; }
+.tabla-w { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { padding: 7px 10px; text-align: right; border-bottom: 1px solid var(--linea); white-space: nowrap; }
+th { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--tinta-2); font-weight: 600; }
+th:first-child, td:first-child { text-align: left; }
+.precio { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.caja { border: 1px solid var(--linea); border-radius: 8px; padding: 10px 12px; }
+.caja span { display: block; font-size: 11.5px; color: var(--tinta-2); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+.caja b { font-family: var(--display); font-size: 19px; font-weight: 700; }
+.caja.total { background: var(--marca); border-color: var(--marca); }
+.caja.total span, .caja.total b { color: var(--panel); }
+.caja small { display: block; color: var(--tinta-2); overflow-wrap: anywhere; }
+.nota { font-size: 12.5px; color: var(--tinta-2); margin: 0; max-width: 75ch; }
+.planta img { max-width: 100%; height: auto; border-radius: 6px; display: block; margin: 0 auto; background: #fff; }
+.planta p { margin: 0; color: var(--tinta-2); font-size: 13px; }
+ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2); display: grid; gap: 4px; max-width: 80ch; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header class="barra">
+  <img class="logo-oscuro" src="logo-vadara.png" alt="Vadara">
+  <h1>Cotizador</h1>
+  <div class="estado">
+    <span class="pill" id="pillInv">Protegido</span>
+    <span id="txtSync"></span>
+  </div>
+</header>
+
+<section class="gate" id="gate" aria-label="Acceso">
+  <form class="panel" id="gateForm">
+    <h2>Acceso de asesores</h2>
+    <label for="gateClave">Contraseña del cotizador
+      <input id="gateClave" type="password" autocomplete="current-password">
+    </label>
+    <button class="btn" type="submit" id="gateBtn">Entrar</button>
+    <div class="msg" id="gateMsg" role="status"></div>
+  </form>
+</section>
+
+<main id="app" hidden>
+  <section class="captura" aria-label="Datos de la cotización">
+
+    <div class="panel">
+      <h2>Apartamento</h2>
+      <div class="seg" role="group" aria-label="Origen del apartamento">
+        <button type="button" id="modoInv" aria-pressed="true">Del inventario</button>
+        <button type="button" id="modoMan" aria-pressed="false">Cotización manual</button>
+      </div>
+      <div id="bloqueInv" style="display:grid;gap:10px">
+        <div class="fila">
+          <label for="fHab">Habitaciones
+            <select id="fHab"><option value="">Todas</option></select>
+          </label>
+          <label for="fVista">Vista
+            <select id="fVista"><option value="">Todas</option></select>
+          </label>
+        </div>
+        <label for="selApto">Apartamento disponible
+          <select id="selApto"></select>
+        </label>
+        <div class="aviso critico" id="avisoApto" hidden></div>
+      </div>
+      <div id="bloqueMan" hidden style="display:grid;gap:10px">
+        <div class="fila">
+          <label for="mInt">Área interior (m²)
+            <input id="mInt" type="number" inputmode="decimal" min="1" max="2000" step="0.01">
+          </label>
+          <label for="mBalc">Área balcón (m²)
+            <input id="mBalc" type="number" inputmode="decimal" min="0" max="2000" step="0.01" value="0">
+          </label>
+        </div>
+        <div class="fila">
+          <label for="mNivel">Nivel
+            <select id="mNivel"></select>
+          </label>
+          <label for="mVista">Vista
+            <select id="mVista"></select>
+          </label>
+        </div>
+        <p class="nota" id="mFijo"></p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Cliente</h2>
+      <div class="fila">
+        <label for="cNombres">Nombres <input id="cNombres" autocomplete="off"></label>
+        <label for="cApellidos">Apellidos <input id="cApellidos" autocomplete="off"></label>
+      </div>
+      <div class="fila">
+        <label for="cTel">Teléfono <input id="cTel" inputmode="tel" autocomplete="off"></label>
+        <label for="cEmail">Email <input id="cEmail" type="email" autocomplete="off"></label>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Condiciones</h2>
+      <div class="fila">
+        <div class="campo"><span>Enganche</span>
+          <span class="seg" role="group" aria-label="Porcentaje de enganche" id="segEng"></span>
+        </div>
+        <label for="nCuotas">No. de cuotas de enganche
+          <input id="nCuotas" type="number" inputmode="numeric" min="1" max="60" step="1">
+        </label>
+      </div>
+      <label for="extras">Extras o ajustes ($)
+        <input id="extras" type="number" inputmode="decimal" step="0.01" value="0">
+      </label>
+      <label for="notasExtras">Notas de extras o ajustes
+        <input id="notasExtras" autocomplete="off">
+      </label>
+      <label for="obs">Observaciones para el cliente
+        <textarea id="obs"></textarea>
+      </label>
+    </div>
+
+    <div class="panel">
+      <h2>Asesor</h2>
+      <div class="fila">
+        <label for="aNombre">Nombre <input id="aNombre" autocomplete="off"></label>
+        <label for="aEmail">Email <input id="aEmail" type="email" autocomplete="off"></label>
+      </div>
+    </div>
+
+    <div class="panel asesor">
+      <h2>Solo asesor · no sale en el PDF</h2>
+      <div>
+        <div class="cifra num" id="sinImp">—</div>
+        <small>Precio total sin impuestos (precio total menos IVA y timbre)</small>
+      </div>
+    </div>
+
+    <div class="acciones">
+      <button class="btn" type="button" id="btnPDF" disabled>Generar PDF</button>
+      <button class="btn sec" type="button" id="btnCopiar" disabled>Copiar resumen para WhatsApp</button>
+      <div class="msg" id="msg" role="status"></div>
+    </div>
+  </section>
+
+  <section class="hoja" aria-label="Vista previa de la cotización">
+    <div class="hoja-top">
+      <img class="logo-oscuro" src="logo-vadara.png" alt="Vadara">
+      <div class="tit"><b>Propuesta de apartamento</b><span id="hFecha" class="num"></span></div>
+    </div>
+
+    <div>
+      <h3>Cliente</h3>
+      <div class="datos">
+        <div class="dato"><span>Nombre</span><b id="hCliente">—</b></div>
+        <div class="dato"><span>Teléfono</span><b id="hTel">—</b></div>
+        <div class="dato"><span>Email</span><b id="hEmail">—</b></div>
+      </div>
+    </div>
+
+    <div>
+      <h3>Detalle del apartamento</h3>
+      <div class="tabla-w"><table class="num">
+        <thead><tr><th>Apartamento</th><th>Habitaciones</th><th>Área interior</th><th id="thExt">Balcón</th><th>Parqueo</th><th>Bodega</th><th>Área total</th></tr></thead>
+        <tbody><tr><td id="dApto">—</td><td id="dHab">—</td><td id="dInt">—</td><td id="dBalc">—</td><td id="dParq">—</td><td id="dBod">—</td><td id="dTotal">—</td></tr></tbody>
+      </table></div>
+      <p class="nota" id="dExtra" style="margin-top:6px"></p>
+    </div>
+
+    <div class="precio">
+      <div class="caja"><span>Precio en dólares</span><b class="num" id="pLista">—</b></div>
+      <div class="caja"><span>Extras o ajustes</span><b class="num" id="pExtras">—</b><small id="pNotas"></small></div>
+      <div class="caja total"><span>Precio total</span><b class="num" id="pTotal">—</b></div>
+    </div>
+
+    <div>
+      <h3>Enganche</h3>
+      <div class="tabla-w"><table class="num">
+        <tbody>
+          <tr><td id="eLbl">Enganche</td><td id="eMonto">—</td><td style="text-align:left">No. de cuotas</td><td id="eCuotas">—</td></tr>
+          <tr><td>Reserva</td><td id="eReserva">—</td><td style="text-align:left">Cuotas de</td><td id="eCuota">—</td></tr>
+          <tr><td>Enganche a fraccionar</td><td id="eFrac">—</td><td style="text-align:left">Saldo a financiar</td><td id="eSaldo">—</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+
+    <div>
+      <h3 id="finTit">Financiamiento bancario</h3>
+      <div class="tabla-w"><table class="num">
+        <thead><tr><th>Plazo</th><th>Cuota mensual estimada</th><th>Ingresos mensuales est.</th></tr></thead>
+        <tbody id="finBody"></tbody>
+      </table></div>
+      <p class="nota" style="margin-top:8px">Nota: Precios sujetos a cambios y según disponibilidad. La tasa de interés varía de acuerdo a cada Banco así mismo la cantidad de años máxima a financiar.</p>
+    </div>
+
+    <div id="hObsW" hidden>
+      <h3>Observaciones</h3>
+      <p id="hObs" style="margin:0;white-space:pre-wrap;overflow-wrap:anywhere"></p>
+    </div>
+
+    <div class="datos">
+      <div class="dato"><span>Asesor de ventas</span><b id="hAsesor">—</b></div>
+      <div class="dato"><span>Email</span><b id="hAEmail">—</b></div>
+      <div class="dato"><span>Fecha</span><b id="hFecha2" class="num">—</b></div>
+    </div>
+
+    <div class="planta" id="plantaW">
+      <h3 id="plantaTit">Planta</h3>
+      <img id="plantaImg" alt="" hidden>
+      <p id="plantaMsg"></p>
+    </div>
+
+    <ul class="cond" id="cond"></ul>
+  </section>
+</main>
+
+<script src="jspdf.umd.min.js"></script>
+<script src="calc.js"></script>
+<script>
+(function () {
+  "use strict";
+  var CONDICIONES = [
+    "El precio incluye IVA y gastos legales.",
+    "La cotización aquí descrita está sujeta a cambios.",
+    "La cuota bancaria mensual es estimada y no incluye gastos de mantenimiento, seguros, IUSI ni otros impuestos aplicables.",
+    "Opción de abono a capital según entidad financiera.",
+    "Toda negociación es avalada por medio de la presente cotización, que tendrá una vigencia de 15 días calendario; al vencimiento de este plazo, la vigencia de las condiciones la respalda la promesa de compra venta. De no suscribirse la promesa de compra venta, la presente dejará de tener validez.",
+    "Esta cotización se realiza con las tasas de interés bancarias del mercado, las mismas pueden variar al momento de la gestión de crédito.",
+    "Todos los pagos realizados con tarjeta de crédito o débito tendrán un incremento del 2.5% por gastos administrativos, excluyendo pagos de reservas hasta un monto de Q.35,000.00 o $3,500.00."
+  ];
+  var NOTA = "Nota: Precios sujetos a cambios y según disponibilidad. La tasa de interés varía de acuerdo a cada Banco así mismo la cantidad de años máxima a financiar.";
+  var PLANTAS = ["B1","B2","B3","B4","B5","C1","C2","C3","C4","C5","C6"];
+
+  var $ = function (id) { return document.getElementById(id); };
+  var D = null;            // inventario cargado
+  var modo = "inv";        // inv | man
+  var enganchePct = null;
+  var downloads = null;
+
+  function money(n) { return "$ " + Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function m2(n) { return Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " m²"; }
+  function m2p(n) { return Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " m2"; }
+  function pct(n) { return (Math.round(n * 1000) / 10) + "%"; }
+  function hoy() { return new Date(); }
+  function fechaLarga(d) { return d.toLocaleDateString("es-GT", { day: "2-digit", month: "2-digit", year: "numeric" }); }
+  function fechaArchivo(d) { return d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0"); }
+  function fechaHora(iso) {
+    var d = new Date(iso); if (isNaN(d)) return "";
+    return d.toLocaleString("es-GT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  }
+  function txt(id, v) { $(id).textContent = v; }
+  function val(id) { return $(id).value.trim(); }
+  function numVal(id) { var n = parseFloat($(id).value); return isFinite(n) ? n : 0; }
+  function opt(sel, value, label) { var o = document.createElement("option"); o.value = value; o.textContent = label; sel.appendChild(o); return o; }
+
+  /* ---------- inventario cifrado: carga, contraseña y refresco ---------- */
+  var sobre = null, llave = null, llaveDe = null;
+  function b64(t) { var b = atob(t), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+  function derivar(clave, env) {
+    return crypto.subtle.importKey("raw", new TextEncoder().encode(clave), "PBKDF2", false, ["deriveKey"]).then(function (k) {
+      return crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64(env.sal), iterations: env.iter, hash: "SHA-256" }, k, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    });
+  }
+  function descifrar(env) {
+    return crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(env.iv) }, llave, b64(env.ct)).then(function (buf) { return JSON.parse(new TextDecoder().decode(buf)); });
+  }
+  function aplicar(d) {
+    var primera = !D, cambio = !D || D.sincronizado !== d.sincronizado;
+    D = d;
+    if (primera) iniciarControles();
+    if (cambio) { llenarAptos(); pintarEstado(); render(); }
+  }
+  function mostrarGate(m) { $("gate").hidden = false; $("app").hidden = true; txt("gateMsg", m || ""); $("pillInv").className = "pill"; txt("pillInv", "Protegido"); txt("txtSync", ""); }
+  function cargar() {
+    return fetch("inventario.enc.json?t=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (env) {
+        sobre = env;
+        if (!llave) return;
+        if (llaveDe !== env.sal + "|" + env.iter) { llave = null; D = null; mostrarGate("La contraseña cambió. Escríbela de nuevo."); return; }
+        return descifrar(env).then(aplicar, function () { llave = null; D = null; mostrarGate("La contraseña cambió. Escríbela de nuevo."); });
+      })
+      .catch(function () { if (!sobre) txt("gateMsg", "No se pudo cargar el inventario. Revisa tu conexión y vuelve a abrir el cotizador."); });
+  }
+  function entrar(clave, silencioso) {
+    if (!sobre) { if (!silencioso) txt("gateMsg", "El inventario aún no carga. Espera un momento e intenta de nuevo."); return Promise.resolve(false); }
+    if (!window.crypto || !crypto.subtle) { txt("gateMsg", "Este navegador no puede abrir el cotizador protegido. Ábrelo en Chrome o Safari actualizado."); return Promise.resolve(false); }
+    $("gateBtn").disabled = true;
+    return derivar(clave, sobre).then(function (k) { llave = k; llaveDe = sobre.sal + "|" + sobre.iter; return descifrar(sobre); })
+      .then(function (d) {
+        aplicar(d); $("gate").hidden = true; $("app").hidden = false; $("gateClave").value = "";
+        try { localStorage.setItem("cot_clave", clave); } catch (e) {}
+        return true;
+      }, function () {
+        llave = null;
+        try { localStorage.removeItem("cot_clave"); } catch (e) {}
+        txt("gateMsg", silencioso ? "La contraseña guardada ya no sirve. Escríbela de nuevo." : "Contraseña incorrecta.");
+        return false;
+      })
+      .then(function (ok) { $("gateBtn").disabled = false; return ok; });
+  }
+
+  function pintarEstado() {
+    var disp = D.unidades.filter(function (u) { return u.estado === "Disponible"; }).length;
+    var horas = (Date.now() - new Date(D.sincronizado).getTime()) / 36e5;
+    $("pillInv").className = "pill " + (horas > 26 ? "alerta" : "ok");
+    txt("pillInv", disp + " disponibles de " + D.unidades.length);
+    txt("txtSync", "Inventario sincronizado " + fechaHora(D.sincronizado) + (horas > 26 ? " · puede estar desactualizado" : ""));
+  }
+
+  function iniciarControles() {
+    var P = D.parametros;
+    var seg = $("segEng"); seg.textContent = "";
+    P.engancheOpciones.forEach(function (p) {
+      var b = document.createElement("button"); b.type = "button"; b.textContent = pct(p);
+      b.setAttribute("aria-pressed", String(p === P.enganche));
+      b.addEventListener("click", function () {
+        enganchePct = p;
+        Array.prototype.forEach.call(seg.children, function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+        render();
+      });
+      seg.appendChild(b);
+    });
+    enganchePct = P.enganche;
+    $("nCuotas").value = P.cuotasEnganche;
+    var sn = $("mNivel"); sn.textContent = ""; P.niveles.forEach(function (n) { opt(sn, n, "Nivel " + n); });
+    var sv = $("mVista"); sv.textContent = ""; Object.keys(P.vistas).forEach(function (v) { opt(sv, v, v); });
+    txt("mFijo", "Fijo: " + P.manual.hab + " habitaciones · " + P.manual.parq + " parqueos · " + P.manual.bod + " bodega · sin planta en el PDF.");
+    var habs = {}, vistas = {};
+    D.unidades.forEach(function (u) { if (u.estado === "Disponible") { habs[u.hab] = 1; vistas[u.vista] = 1; } });
+    Object.keys(habs).sort().forEach(function (h) { opt($("fHab"), h, h + " habitaciones"); });
+    Object.keys(vistas).sort().forEach(function (v) { opt($("fVista"), v, v); });
+    var ul = $("cond"); CONDICIONES.forEach(function (c) { var li = document.createElement("li"); li.textContent = c; ul.appendChild(li); });
+  }
+
+  function llenarAptos() {
+    var sel = $("selApto"), previo = sel.value, fh = $("fHab").value, fv = $("fVista").value;
+    sel.textContent = "";
+    opt(sel, "", "Elige un apartamento…");
+    var grupos = {};
+    D.unidades.forEach(function (u) {
+      if (u.estado !== "Disponible") return;
+      if (fh && String(u.hab) !== fh) return;
+      if (fv && u.vista !== fv) return;
+      var g = grupos[u.nivel];
+      if (!g) { g = grupos[u.nivel] = document.createElement("optgroup"); g.label = "Nivel " + u.nivel; sel.appendChild(g); }
+      opt(g, u.apto, u.apto + " (" + u.tipo + ") · " + u.hab + " hab · " + u.vista + " · " + money(u.precio));
+    });
+    if (previo) {
+      var existe = Array.prototype.some.call(sel.options, function (o) { return o.value === previo; });
+      if (existe) sel.value = previo;
+      else {
+        var u = D.unidades.filter(function (x) { return x.apto === previo; })[0];
+        if (u && u.estado !== "Disponible") {
+          $("avisoApto").hidden = false;
+          txt("avisoApto", "El apartamento " + previo + " ya no está disponible (" + u.estado + "). Elige otro.");
+        }
+      }
+    }
+  }
+
+  /* ---------- unidad y cotización actuales ---------- */
+  function unidadActual() {
+    if (!D) return null;
+    if (modo === "man") {
+      var a = numVal("mInt"), b = numVal("mBalc");
+      if (a < 1) return null;
+      return Calc.unidadManual(D.parametros, { int: a, balc: Math.max(0, b), nivel: parseInt($("mNivel").value, 10), vista: $("mVista").value });
+    }
+    var id = $("selApto").value; if (!id) return null;
+    var u = D.unidades.filter(function (x) { return x.apto === id; })[0];
+    return u && u.estado === "Disponible" ? u : null;
+  }
+  function cotizacionActual(u) {
+    var n = parseInt($("nCuotas").value, 10);
+    return Calc.cotizar(D.parametros, u, { extras: numVal("extras"), enganchePct: enganchePct, cuotas: n > 0 ? n : 0 });
+  }
+  function etiquetaApto(u) { return u.manual ? u.apto : u.apto + " (" + u.tipo + ")"; }
+  function cliente() { return (val("cNombres") + " " + val("cApellidos")).trim(); }
+
+  function render() {
+    var f = fechaLarga(hoy());
+    txt("hFecha", f); txt("hFecha2", f);
+    txt("hCliente", cliente() || "—"); txt("hTel", val("cTel") || "—"); txt("hEmail", val("cEmail") || "—");
+    txt("hAsesor", val("aNombre") || "—"); txt("hAEmail", val("aEmail") || "—");
+    var o = val("obs"); $("hObsW").hidden = !o; txt("hObs", o);
+    if (!D) return;
+    var u = unidadActual();
+    var listo = !!u;
+    $("btnPDF").disabled = !listo; $("btnCopiar").disabled = !listo;
+    var ids = ["dApto","dHab","dInt","dBalc","dParq","dBod","dTotal","pLista","pExtras","pTotal","eMonto","eCuotas","eReserva","eCuota","eFrac","eSaldo","sinImp"];
+    if (!u) {
+      ids.forEach(function (i) { txt(i, "—"); });
+      txt("dExtra", ""); txt("pNotas", ""); $("finBody").textContent = "";
+      $("plantaImg").hidden = true; txt("plantaMsg", modo === "man" ? "La cotización manual no lleva planta." : "Elige un apartamento para ver su planta.");
+      txt("plantaTit", "Planta");
+      return;
+    }
+    var q = cotizacionActual(u);
+    txt("dApto", etiquetaApto(u)); txt("dHab", u.hab); txt("dInt", m2(u.int)); txt("dBalc", m2(u.balc));
+    txt("dParq", m2(u.parqA)); txt("dBod", m2(u.bodA)); txt("dTotal", m2(q.areaTotal));
+    var extra = [];
+    if (u.terr) extra.push("Terraza: " + m2(u.terr));
+    if (u.adic) extra.push("Área adicional interior: " + m2(u.adic));
+    if (!u.manual) extra.push("Nivel " + u.nivel + " · Vista " + u.vista + " · " + u.parq + " parqueo" + (u.parq === 1 ? "" : "s") + " · " + u.bod + " bodega" + (u.bod === 1 ? "" : "s"));
+    else extra.push("Vista " + u.vista + " · " + u.parq + " parqueos · " + u.bod + " bodega");
+    txt("dExtra", extra.join("  ·  "));
+    txt("pLista", money(q.precioLista)); txt("pExtras", money(q.extras)); txt("pNotas", val("notasExtras")); txt("pTotal", money(q.total));
+    txt("eLbl", "Enganche (" + pct(q.enganchePct) + ")"); txt("eMonto", money(q.enganche)); txt("eCuotas", q.cuotas || "—");
+    txt("eReserva", money(q.reserva)); txt("eCuota", q.cuotas ? money(q.cuotaEnganche) : "—"); txt("eFrac", money(q.fraccionar)); txt("eSaldo", money(q.saldo));
+    txt("finTit", "Financiamiento bancario · tasa " + pct(q.tasa));
+    var tb = $("finBody"); tb.textContent = "";
+    q.financiamiento.forEach(function (r) {
+      var tr = document.createElement("tr");
+      [r.anios + " años", money(r.cuota), money(r.ingreso)].forEach(function (c) { var td = document.createElement("td"); td.textContent = c; tr.appendChild(td); });
+      tb.appendChild(tr);
+    });
+    txt("sinImp", money(q.sinImpuestos));
+    var img = $("plantaImg");
+    if (!u.manual && PLANTAS.indexOf(u.tipo) >= 0) {
+      txt("plantaTit", "Planta tipo " + u.tipo);
+      if (img.getAttribute("data-tipo") !== u.tipo) { img.src = "plantas/" + u.tipo + ".jpg"; img.setAttribute("data-tipo", u.tipo); img.alt = "Planta del apartamento tipo " + u.tipo; }
+      img.hidden = false; txt("plantaMsg", "");
+    } else {
+      txt("plantaTit", "Planta"); img.hidden = true;
+      txt("plantaMsg", u.manual ? "La cotización manual no lleva planta." : "No hay planta cargada para el tipo " + u.tipo + ".");
+    }
+  }
+
+  /* ---------- PDF ---------- */
+  function aDataURL(url) {
+    return fetch(url).then(function (r) { if (!r.ok) throw new Error("img"); return r.blob(); }).then(function (b) {
+      return new Promise(function (ok, no) { var fr = new FileReader(); fr.onload = function () { ok(fr.result); }; fr.onerror = no; fr.readAsDataURL(b); });
+    });
+  }
+  function medidas(dataUrl) {
+    return new Promise(function (ok, no) { var i = new Image(); i.onload = function () { ok({ w: i.naturalWidth, h: i.naturalHeight }); }; i.onerror = no; i.src = dataUrl; });
+  }
+  function nombrePDF(u) {
+    var n = (D.proyecto.toUpperCase() + " Propuesta Apartamento " + etiquetaApto(u) + " " + cliente() + " " + fechaArchivo(hoy())).replace(/\s+/g, " ").trim();
+    return n.replace(/[\\/:*?"<>|]/g, "-") + ".pdf";
+  }
+
+  function construirPDF(u, q, logo, logoDim, planta, plantaDim) {
+    var doc = new window.jspdf.jsPDF({ unit: "pt", format: "letter" });
+    var W = 612, M = 46, CW = W - 2 * M, y;
+    var NAVY = [13, 31, 48], GRIS = [90, 102, 114], LINEA = [205, 212, 219];
+    function encabezado(titulo) {
+      var lh = 54, lw = lh * logoDim.w / logoDim.h;
+      doc.addImage(logo, "PNG", M, 34, lw, lh);
+      doc.setFont("helvetica", "bold"); doc.setFontSize(15); doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+      doc.text(titulo, W - M, 62, { align: "right" });
+      doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(GRIS[0], GRIS[1], GRIS[2]);
+      doc.text("Fecha: " + fechaLarga(hoy()), W - M, 78, { align: "right" });
+      doc.setDrawColor(NAVY[0], NAVY[1], NAVY[2]); doc.setLineWidth(1.4); doc.line(M, 98, W - M, 98);
+      y = 120;
+    }
+    function seccion(t) {
+      doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor(GRIS[0], GRIS[1], GRIS[2]);
+      doc.text(t.toUpperCase(), M, y, { charSpace: 0.6 }); y += 13;
+    }
+    function par(label, valor, x, w) {
+      doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(GRIS[0], GRIS[1], GRIS[2]);
+      doc.text(label.toUpperCase(), x, y);
+      doc.setFont("helvetica", "bold"); doc.setFontSize(10.5); doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+      var l = doc.splitTextToSize(valor || "—", w - 8); doc.text(l[0], x, y + 13);
+    }
+    function tabla(cols, filas, anchos, cab) {
+      var x, i, h = 18;
+      if (cab) {
+        doc.setFillColor(NAVY[0], NAVY[1], NAVY[2]); doc.rect(M, y, CW, h, "F");
+        doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(255, 255, 255);
+        x = M; for (i = 0; i < cols.length; i++) { doc.text(cols[i], i === 0 ? x + 6 : x + anchos[i] - 6, y + 12, { align: i === 0 ? "left" : "right" }); x += anchos[i]; }
+        y += h;
+      }
+      doc.setFontSize(9.5); doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]); doc.setDrawColor(LINEA[0], LINEA[1], LINEA[2]); doc.setLineWidth(0.6);
+      filas.forEach(function (f) {
+        x = M;
+        for (i = 0; i < f.length; i++) {
+          var c = f[i], neg = typeof c === "object"; var t = neg ? c.t : c;
+          doc.setFont("helvetica", neg && !c.izq ? "bold" : "normal");
+          var izq = i === 0 || (neg && c.izq);
+          doc.text(String(t), izq ? x + 6 : x + anchos[i] - 6, y + 12.5, { align: izq ? "left" : "right" }); x += anchos[i];
+        }
+        y += h; doc.line(M, y, W - M, y);
+      });
+      y += 14;
+    }
+
+    /* Página 1 */
+    encabezado("PROPUESTA DE APARTAMENTO");
+    seccion("Cliente");
+    par("Nombre", cliente(), M, CW * 0.45); par("Teléfono", val("cTel"), M + CW * 0.45, CW * 0.2); par("Email", val("cEmail"), M + CW * 0.65, CW * 0.35);
+    y += 34;
+    seccion("Detalle del apartamento");
+    var a7 = [CW * 0.22, CW * 0.13, CW * 0.14, CW * 0.12, CW * 0.12, CW * 0.12, CW * 0.15];
+    tabla(["Apartamento", "Habitaciones", "Área interior", "Balcón", "Parqueo", "Bodega", "Área total"],
+      [[{ t: etiquetaApto(u) }, u.hab, m2p(u.int), m2p(u.balc), m2p(u.parqA), m2p(u.bodA), { t: m2p(q.areaTotal) }]], a7, true);
+    if (u.terr || u.adic) {
+      y -= 2; doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(GRIS[0], GRIS[1], GRIS[2]);
+      doc.text((u.terr ? "Incluye terraza de " + m2p(u.terr) + ". " : "") + (u.adic ? "Incluye área adicional interior de " + m2p(u.adic) + "." : ""), M, y); y += 16;
+    }
+    seccion("Precio");
+    var a2 = [CW * 0.5, CW * 0.5];
+    var fp = [["Precio en dólares", money(q.precioLista)]];
+    if (q.extras) fp.push(["Extras o ajustes" + (val("notasExtras") ? " (" + val("notasExtras").slice(0, 60) + ")" : ""), money(q.extras)]);
+    tabla([], fp, a2, false);
+    y -= 14;
+    doc.setFillColor(NAVY[0], NAVY[1], NAVY[2]); doc.rect(M, y, CW, 24, "F");
+    doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.setTextColor(255, 255, 255);
+    doc.text("PRECIO TOTAL", M + 6, y + 16); doc.text(money(q.total), W - M - 6, y + 16, { align: "right" });
+    y += 42;
+    seccion("Enganche");
+    var a4 = [CW * 0.28, CW * 0.22, CW * 0.28, CW * 0.22];
+    tabla([], [
+      ["Enganche (" + pct(q.enganchePct) + ")", { t: money(q.enganche) }, { t: "No. de cuotas", izq: true }, { t: String(q.cuotas || "—") }],
+      ["Reserva", money(q.reserva), { t: "Cuotas de", izq: true }, { t: q.cuotas ? money(q.cuotaEnganche) : "—" }],
+      ["Enganche a fraccionar", money(q.fraccionar), { t: "Saldo a financiar", izq: true }, { t: money(q.saldo) }]
+    ], a4, false);
+    seccion("Financiamiento bancario · tasa " + pct(q.tasa));
+    var a3 = [CW * 0.3, CW * 0.35, CW * 0.35];
+    tabla(["Plazo", "Cuota mensual estimada", "Ingresos mensuales est."],
+      q.financiamiento.map(function (r) { return [r.anios + " años", { t: money(r.cuota) }, money(r.ingreso)]; }), a3, true);
+    doc.setFont("helvetica", "italic"); doc.setFontSize(8.5); doc.setTextColor(GRIS[0], GRIS[1], GRIS[2]);
+    var ln = doc.splitTextToSize(NOTA, CW); doc.text(ln, M, y); y += ln.length * 11 + 12;
+    var obs = val("obs");
+    if (obs) {
+      seccion("Observaciones");
+      doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+      var lo = doc.splitTextToSize(obs, CW).slice(0, 7); doc.text(lo, M, y); y += lo.length * 12 + 10;
+    }
+    y = Math.max(y + 6, 690);
+    doc.setDrawColor(LINEA[0], LINEA[1], LINEA[2]); doc.line(M, y - 12, W - M, y - 12);
+    par("Asesor de ventas", val("aNombre"), M, CW * 0.4); par("Email", val("aEmail"), M + CW * 0.4, CW * 0.4); par("Fecha", fechaLarga(hoy()), M + CW * 0.8, CW * 0.2);
+
+    /* Página 2 */
+    doc.addPage(); encabezado(u.manual ? "CONDICIONES" : "PLANTA TIPO " + u.tipo);
+    if (planta) {
+      var maxW = CW, maxH = 400, k = Math.min(maxW / plantaDim.w, maxH / plantaDim.h);
+      var pw = plantaDim.w * k, ph = plantaDim.h * k;
+      doc.addImage(planta, "JPEG", M + (CW - pw) / 2, y, pw, ph); y += ph + 10;
+      doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(GRIS[0], GRIS[1], GRIS[2]);
+      doc.text("Apartamento " + etiquetaApto(u) + " · imagen de referencia", W / 2, y, { align: "center" }); y += 26;
+    }
+    seccion("Condiciones");
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8.8); doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
+    CONDICIONES.forEach(function (c) {
+      var l = doc.splitTextToSize(c, CW - 14);
+      doc.text("•", M, y); doc.text(l, M + 12, y); y += l.length * 11.5 + 5;
+    });
+    return doc;
+  }
+
+  function descargar(blob, nombre) {
+    var url = URL.createObjectURL(blob), a = document.createElement("a");
+    a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+  }
+  function generarPDF() {
+    var u = unidadActual(); if (!u) return;
+    var q = cotizacionActual(u);
+    if (!window.jspdf) { txt("msg", "No se pudo cargar el generador de PDF. Recarga la página."); return; }
+    $("btnPDF").disabled = true; txt("msg", "Generando PDF…");
+    var conPlanta = !u.manual && PLANTAS.indexOf(u.tipo) >= 0;
+    var logo, logoDim, planta = null, plantaDim = null;
+    aDataURL("logo-vadara.png").then(function (l) { logo = l; return medidas(l); })
+      .then(function (d) { logoDim = d; return conPlanta ? aDataURL("plantas/" + u.tipo + ".jpg") : null; })
+      .then(function (p) { planta = p; return p ? medidas(p) : null; })
+      .then(function (d) {
+        plantaDim = d;
+        var blob = construirPDF(u, q, logo, logoDim, planta, plantaDim).output("blob");
+        if (downloads) return downloads.save({ filename: nombrePDF(u), data: blob });
+        if (window.claude) throw { code: "unavailable" };
+        var archivo = null;
+        try { archivo = new File([blob], nombrePDF(u), { type: "application/pdf" }); } catch (e) {}
+        if (archivo && navigator.canShare && navigator.canShare({ files: [archivo] }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) {
+          return navigator.share({ files: [archivo], title: nombrePDF(u) }).catch(function (e) { if (e && e.name === "AbortError") throw { code: "declined" }; return descargar(blob, nombrePDF(u)); });
+        }
+        return descargar(blob, nombrePDF(u));
+      })
+      .then(function () { txt("msg", "PDF listo: " + nombrePDF(u)); })
+      .catch(function (e) {
+        var c = e && e.code;
+        if (c === "declined") txt("msg", "Descarga cancelada.");
+        else if (c === "rate_limited") txt("msg", "Ya hay una descarga abierta. Espera un momento y vuelve a intentar.");
+        else if (c === "host_unavailable") txt("msg", "Esta app no puede guardar archivos. Abre el cotizador en un navegador o en una computadora.");
+        else if (c) txt("msg", "La descarga no está disponible en esta vista. Usa Copiar resumen o abre el cotizador en claude.ai.");
+        else txt("msg", "No se pudo generar el PDF. Vuelve a intentar.");
+      })
+      .then(function () { $("btnPDF").disabled = !unidadActual(); });
+  }
+
+  function resumen() {
+    var u = unidadActual(); if (!u) return "";
+    var q = cotizacionActual(u), L = [];
+    L.push("*" + D.proyecto.toUpperCase() + " · Apartamento " + etiquetaApto(u) + "*");
+    if (cliente()) L.push("Cliente: " + cliente());
+    L.push(u.hab + " habitaciones · " + m2(u.int) + " interior · " + m2(u.balc) + " balcón" + (u.terr ? " · " + m2(u.terr) + " terraza" : ""));
+    L.push(u.parq + " parqueo" + (u.parq === 1 ? "" : "s") + " · " + u.bod + " bodega · Área total " + m2(q.areaTotal));
+    L.push("");
+    L.push("*Precio total: " + money(q.total) + "*");
+    L.push("Enganche " + pct(q.enganchePct) + ": " + money(q.enganche));
+    L.push("Reserva: " + money(q.reserva));
+    if (q.cuotas) L.push(q.cuotas + " cuotas de enganche de " + money(q.cuotaEnganche));
+    L.push("Saldo a financiar: " + money(q.saldo));
+    L.push("");
+    L.push("Cuota bancaria estimada (tasa " + pct(q.tasa) + "):");
+    q.financiamiento.forEach(function (r) { L.push("• " + r.anios + " años: " + money(r.cuota)); });
+    L.push("");
+    L.push("Precios sujetos a cambios y según disponibilidad. Vigencia: 15 días calendario.");
+    if (val("aNombre")) L.push(val("aNombre") + (val("aEmail") ? " · " + val("aEmail") : ""));
+    return L.join("\n");
+  }
+
+  /* ---------- eventos ---------- */
+  function setModo(m) {
+    modo = m;
+    $("modoInv").setAttribute("aria-pressed", String(m === "inv")); $("modoMan").setAttribute("aria-pressed", String(m === "man"));
+    $("bloqueInv").hidden = m !== "inv"; $("bloqueMan").hidden = m !== "man";
+    render();
+  }
+  $("modoInv").addEventListener("click", function () { setModo("inv"); });
+  $("modoMan").addEventListener("click", function () { setModo("man"); });
+  ["fHab", "fVista"].forEach(function (i) { $(i).addEventListener("change", function () { llenarAptos(); render(); }); });
+  $("selApto").addEventListener("change", function () { $("avisoApto").hidden = true; render(); });
+  ["mInt","mBalc","mNivel","mVista","cNombres","cApellidos","cTel","cEmail","nCuotas","extras","notasExtras","obs","aNombre","aEmail"].forEach(function (i) {
+    $(i).addEventListener("input", function () {
+      if (i === "aNombre" || i === "aEmail") { try { localStorage.setItem("cot_" + i, $(i).value); } catch (e) {} }
+      render();
+    });
+  });
+  $("btnPDF").addEventListener("click", generarPDF);
+  $("btnCopiar").addEventListener("click", function () {
+    var t = resumen(); if (!t) return;
+    navigator.clipboard.writeText(t).then(function () { txt("msg", "Resumen copiado. Pégalo en WhatsApp."); })
+      .catch(function () { txt("msg", "No se pudo copiar. Permite el acceso al portapapeles e intenta de nuevo."); });
+  });
+  try { ["aNombre", "aEmail"].forEach(function (i) { var v = localStorage.getItem("cot_" + i); if (v) $(i).value = v; }); } catch (e) {}
+
+  $("gateForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var c = $("gateClave").value; if (!c) return;
+    txt("gateMsg", "Abriendo…"); entrar(c, false);
+  });
+  render();
+  cargar().then(function () {
+    var g = null; try { g = localStorage.getItem("cot_clave"); } catch (e) {}
+    if (g && sobre) entrar(g, true);
+  });
+  setInterval(function () { if (!document.hidden) cargar(); }, 60000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && sobre) cargar(); });
+  if (window.claude && window.claude.use) {
+    window.claude.use("downloads").then(function (d) { downloads = d; }).catch(function () {});
+  }
+})();
+</script>
+</body>
+</html>
