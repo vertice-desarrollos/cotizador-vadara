@@ -120,7 +120,7 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
 </head>
 <body>
 <header class="barra">
-  <img class="logo-oscuro" src="logo-vadara.png" alt="Vadara">
+  <img class="logo-oscuro" src="logo.png" alt="Vadara">
   <h1>Cotizador</h1>
   <div class="estado">
     <span class="pill" id="pillInv">Protegido</span>
@@ -241,7 +241,7 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
 
   <section class="hoja" aria-label="Vista previa de la cotización">
     <div class="hoja-top">
-      <img class="logo-oscuro" src="logo-vadara.png" alt="Vadara">
+      <img class="logo-oscuro" src="logo.png" alt="Vadara">
       <div class="tit"><b>Propuesta de apartamento</b><span id="hFecha" class="num"></span></div>
     </div>
 
@@ -311,6 +311,7 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
 </main>
 
 <script src="jspdf.umd.min.js"></script>
+<script src="config.js"></script>
 <script src="calc.js"></script>
 <script>
 (function () {
@@ -325,7 +326,10 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
     "Todos los pagos realizados con tarjeta de crédito o débito tendrán un incremento del 2.5% por gastos administrativos, excluyendo pagos de reservas hasta un monto de Q.35,000.00 o $3,500.00."
   ];
   var NOTA = "Nota: Precios sujetos a cambios y según disponibilidad. La tasa de interés varía de acuerdo a cada Banco así mismo la cantidad de años máxima a financiar.";
-  var PLANTAS = ["B1","B2","B3","B4","B5","C1","C2","C3","C4","C5","C6"];
+  var COT = window.COT || {};
+  var PLANTAS = COT.plantas || [];
+  var ETQ_TERR = COT.etiquetaTerraza || "Terraza";
+  function uid(u) { return u.apto + " (" + u.tipo + ")"; }
 
   var $ = function (id) { return document.getElementById(id); };
   var D = null;            // inventario cargado
@@ -397,10 +401,11 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
   }
 
   function pintarEstado() {
-    var disp = D.unidades.filter(function (u) { return u.estado === "Disponible"; }).length;
+    var reales = D.unidades.filter(function (u) { return !u.especial; });
+    var disp = reales.filter(function (u) { return u.estado === "Disponible"; }).length;
     var horas = (Date.now() - new Date(D.sincronizado).getTime()) / 36e5;
     $("pillInv").className = "pill " + (horas > 26 ? "alerta" : "ok");
-    txt("pillInv", disp + " disponibles de " + D.unidades.length);
+    txt("pillInv", disp + " disponibles de " + reales.length);
     txt("txtSync", "Inventario sincronizado " + fechaHora(D.sincronizado) + (horas > 26 ? " · puede estar desactualizado" : ""));
   }
 
@@ -433,20 +438,22 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
     var sel = $("selApto"), previo = sel.value, fh = $("fHab").value, fv = $("fVista").value;
     sel.textContent = "";
     opt(sel, "", "Elige un apartamento…");
-    var grupos = {};
+    var grupos = {}, normales = [], especiales = [];
     D.unidades.forEach(function (u) {
       if (u.estado !== "Disponible") return;
       if (fh && String(u.hab) !== fh) return;
       if (fv && u.vista !== fv) return;
-      var g = grupos[u.nivel];
-      if (!g) { g = grupos[u.nivel] = document.createElement("optgroup"); g.label = "Nivel " + u.nivel; sel.appendChild(g); }
-      opt(g, u.apto, u.apto + " (" + u.tipo + ") · " + u.hab + " hab · " + u.vista + " · " + money(u.precio));
+      var clave = u.especial ? "e" + u.tipo : "n" + u.nivel;
+      var g = grupos[clave];
+      if (!g) { g = grupos[clave] = document.createElement("optgroup"); g.label = u.especial ? "Tipología especial " + u.tipo : "Nivel " + u.nivel; (u.especial ? especiales : normales).push(g); }
+      opt(g, uid(u), uid(u) + " · " + u.hab + " hab · " + u.vista + " · " + money(u.precio));
     });
+    normales.concat(especiales).forEach(function (g) { sel.appendChild(g); });
     if (previo) {
       var existe = Array.prototype.some.call(sel.options, function (o) { return o.value === previo; });
       if (existe) sel.value = previo;
       else {
-        var u = D.unidades.filter(function (x) { return x.apto === previo; })[0];
+        var u = D.unidades.filter(function (x) { return uid(x) === previo; })[0];
         if (u && u.estado !== "Disponible") {
           $("avisoApto").hidden = false;
           txt("avisoApto", "El apartamento " + previo + " ya no está disponible (" + u.estado + "). Elige otro.");
@@ -464,14 +471,14 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
       return Calc.unidadManual(D.parametros, { int: a, balc: Math.max(0, b), nivel: parseInt($("mNivel").value, 10), vista: $("mVista").value });
     }
     var id = $("selApto").value; if (!id) return null;
-    var u = D.unidades.filter(function (x) { return x.apto === id; })[0];
+    var u = D.unidades.filter(function (x) { return uid(x) === id; })[0];
     return u && u.estado === "Disponible" ? u : null;
   }
   function cotizacionActual(u) {
     var n = parseInt($("nCuotas").value, 10);
     return Calc.cotizar(D.parametros, u, { extras: numVal("extras"), enganchePct: enganchePct, cuotas: n > 0 ? n : 0 });
   }
-  function etiquetaApto(u) { return u.manual ? u.apto : u.apto + " (" + u.tipo + ")"; }
+  function etiquetaApto(u) { return u.manual ? u.apto : uid(u); }
   function cliente() { return (val("cNombres") + " " + val("cApellidos")).trim(); }
 
   function render() {
@@ -496,7 +503,7 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
     txt("dApto", etiquetaApto(u)); txt("dHab", u.hab); txt("dInt", m2(u.int)); txt("dBalc", m2(u.balc));
     txt("dParq", m2(u.parqA)); txt("dBod", m2(u.bodA)); txt("dTotal", m2(q.areaTotal));
     var extra = [];
-    if (u.terr) extra.push("Terraza: " + m2(u.terr));
+    if (u.terr) extra.push(ETQ_TERR + ": " + m2(u.terr));
     if (u.adic) extra.push("Área adicional interior: " + m2(u.adic));
     if (!u.manual) extra.push("Nivel " + u.nivel + " · Vista " + u.vista + " · " + u.parq + " parqueo" + (u.parq === 1 ? "" : "s") + " · " + u.bod + " bodega" + (u.bod === 1 ? "" : "s"));
     else extra.push("Vista " + u.vista + " · " + u.parq + " parqueos · " + u.bod + " bodega");
@@ -594,7 +601,7 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
       [[{ t: etiquetaApto(u) }, u.hab, m2p(u.int), m2p(u.balc), m2p(u.parqA), m2p(u.bodA), { t: m2p(q.areaTotal) }]], a7, true);
     if (u.terr || u.adic) {
       y -= 2; doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(GRIS[0], GRIS[1], GRIS[2]);
-      doc.text((u.terr ? "Incluye terraza de " + m2p(u.terr) + ". " : "") + (u.adic ? "Incluye área adicional interior de " + m2p(u.adic) + "." : ""), M, y); y += 16;
+      doc.text((u.terr ? "Incluye " + ETQ_TERR.toLowerCase() + " de " + m2p(u.terr) + ". " : "") + (u.adic ? "Incluye área adicional interior de " + m2p(u.adic) + "." : ""), M, y); y += 16;
     }
     seccion("Precio");
     var a2 = [CW * 0.5, CW * 0.5];
@@ -659,7 +666,7 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
     $("btnPDF").disabled = true; txt("msg", "Generando PDF…");
     var conPlanta = !u.manual && PLANTAS.indexOf(u.tipo) >= 0;
     var logo, logoDim, planta = null, plantaDim = null;
-    aDataURL("logo-vadara.png").then(function (l) { logo = l; return medidas(l); })
+    aDataURL("logo.png").then(function (l) { logo = l; return medidas(l); })
       .then(function (d) { logoDim = d; return conPlanta ? aDataURL("plantas/" + u.tipo + ".jpg") : null; })
       .then(function (p) { planta = p; return p ? medidas(p) : null; })
       .then(function (d) {
@@ -691,7 +698,7 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
     var q = cotizacionActual(u), L = [];
     L.push("*" + D.proyecto.toUpperCase() + " · Apartamento " + etiquetaApto(u) + "*");
     if (cliente()) L.push("Cliente: " + cliente());
-    L.push(u.hab + " habitaciones · " + m2(u.int) + " interior · " + m2(u.balc) + " balcón" + (u.terr ? " · " + m2(u.terr) + " terraza" : ""));
+    L.push(u.hab + " habitaciones · " + m2(u.int) + " interior · " + m2(u.balc) + " balcón" + (u.terr ? " · " + m2(u.terr) + " " + ETQ_TERR.toLowerCase() : ""));
     L.push(u.parq + " parqueo" + (u.parq === 1 ? "" : "s") + " · " + u.bod + " bodega · Área total " + m2(q.areaTotal));
     L.push("");
     L.push("*Precio total: " + money(q.total) + "*");

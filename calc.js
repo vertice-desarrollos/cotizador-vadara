@@ -11,6 +11,7 @@
   /* Matriz del Tablero de Control: precio por m² según nivel y vista. */
   function precioM2(P, nivel, vista) {
     var base = P.precioM2 * Math.pow(1 + P.incNivel, nivel - P.niveles[0]);
+    if (P.surSobreNorte && vista === "Sur") return base * (1 + (P.vistas.Norte || 0)) * (1 + (P.vistas.Sur || 0));
     return base * (1 + (P.vistas[vista] || 0));
   }
 
@@ -24,6 +25,8 @@
     var bodega = m.bodA * P.precioBodegaM2;
     var base = unidad + parqueos + bodega;
     var conHonorarios = base * (1 + P.honorarios);
+    var antes = !!P.aumentoAntesDeImpuestos;
+    if (antes) conHonorarios += P.aumentoDescuento;
     var iva = conHonorarios * P.porcionIVA * P.iva;
     var timbre = conHonorarios * P.porcionTimbre * P.timbre;
     return {
@@ -34,7 +37,7 @@
       bodA: m.bodA, hab: m.hab, parq: m.parq, bod: m.bod,
       parqA: m.parq * P.areaParqueo,
       iva: iva, timbre: timbre,
-      precio: conHonorarios + iva + timbre + P.aumentoDescuento
+      precio: conHonorarios + iva + timbre + (antes ? 0 : P.aumentoDescuento)
     };
   }
 
