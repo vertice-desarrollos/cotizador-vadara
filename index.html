@@ -328,6 +328,16 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
   var NOTA = "Nota: Precios sujetos a cambios y según disponibilidad. La tasa de interés varía de acuerdo a cada Banco así mismo la cantidad de años máxima a financiar.";
   var COT = window.COT || {};
   var PLANTAS = COT.plantas || [];
+  var REMOTAS = {};   // plantas publicadas desde la carpeta de Dropbox del proyecto: tipo -> huella
+  function hayPlanta(tipo) { return !!REMOTAS[tipo] || PLANTAS.indexOf(tipo) >= 0; }
+  function urlPlanta(tipo) { return REMOTAS[tipo] ? COT.plantasRemotas + encodeURIComponent(tipo) + ".jpg?v=" + REMOTAS[tipo] : "plantas/" + encodeURIComponent(tipo) + ".jpg"; }
+  function cargarPlantas() {
+    if (!COT.plantasRemotas) return;
+    fetch(COT.plantasRemotas + "indice.json?t=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+      .then(function (i) { if (i && typeof i === "object") { REMOTAS = i; render(); } })
+      .catch(function () {});
+  }
   var ETQ_TERR = COT.etiquetaTerraza || "Terraza";
   function uid(u) { return u.apto + " (" + u.tipo + ")"; }
 
@@ -520,9 +530,10 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
     });
     txt("sinImp", money(q.sinImpuestos));
     var img = $("plantaImg");
-    if (!u.manual && PLANTAS.indexOf(u.tipo) >= 0) {
+    if (!u.manual && hayPlanta(u.tipo)) {
       txt("plantaTit", "Planta tipo " + u.tipo);
-      if (img.getAttribute("data-tipo") !== u.tipo) { img.src = "plantas/" + u.tipo + ".jpg"; img.setAttribute("data-tipo", u.tipo); img.alt = "Planta del apartamento tipo " + u.tipo; }
+      var up = urlPlanta(u.tipo);
+      if (img.getAttribute("data-url") !== up) { img.src = up; img.setAttribute("data-url", up); img.alt = "Planta del apartamento tipo " + u.tipo; }
       img.hidden = false; txt("plantaMsg", "");
     } else {
       txt("plantaTit", "Planta"); img.hidden = true;
@@ -664,10 +675,10 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
     var q = cotizacionActual(u);
     if (!window.jspdf) { txt("msg", "No se pudo cargar el generador de PDF. Recarga la página."); return; }
     $("btnPDF").disabled = true; txt("msg", "Generando PDF…");
-    var conPlanta = !u.manual && PLANTAS.indexOf(u.tipo) >= 0;
+    var conPlanta = !u.manual && hayPlanta(u.tipo);
     var logo, logoDim, planta = null, plantaDim = null;
     aDataURL("logo.png").then(function (l) { logo = l; return medidas(l); })
-      .then(function (d) { logoDim = d; return conPlanta ? aDataURL("plantas/" + u.tipo + ".jpg") : null; })
+      .then(function (d) { logoDim = d; return conPlanta ? aDataURL(urlPlanta(u.tipo)) : null; })
       .then(function (p) { planta = p; return p ? medidas(p) : null; })
       .then(function (d) {
         plantaDim = d;
@@ -750,7 +761,9 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
     var g = null; try { g = localStorage.getItem("cot_clave"); } catch (e) {}
     if (g && sobre) entrar(g, true);
   });
+  cargarPlantas();
   setInterval(function () { if (!document.hidden) cargar(); }, 60000);
+  setInterval(function () { if (!document.hidden) cargarPlantas(); }, 600000);
   document.addEventListener("visibilitychange", function () { if (!document.hidden && sobre) cargar(); });
   if (window.claude && window.claude.use) {
     window.claude.use("downloads").then(function (d) { downloads = d; }).catch(function () {});
