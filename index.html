@@ -199,7 +199,7 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
       <h2>Condiciones</h2>
       <div class="fila">
         <label for="pEng">Enganche (%)
-          <input id="pEng" type="number" inputmode="decimal" min="1" max="100" step="0.5">
+          <input id="pEng" type="number" inputmode="decimal" min="15" max="100" step="0.5">
         </label>
         <label for="nCuotas">No. de cuotas de enganche
           <input id="nCuotas" type="number" inputmode="numeric" min="1" max="60" step="1">
@@ -422,6 +422,7 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
   function iniciarControles() {
     var P = D.parametros;
     $("pEng").value = Math.round(P.enganche * 1000) / 10;
+    $("pEng").min = Math.round(engancheMinimo() * 1000) / 10;
     $("nCuotas").value = P.cuotasEnganche;
     var sn = $("mNivel"); sn.textContent = ""; P.niveles.forEach(function (n) { opt(sn, n, "Nivel " + n); });
     var sv = $("mVista"); sv.textContent = ""; Object.keys(P.vistas).forEach(function (v) { opt(sv, v, v); });
@@ -473,9 +474,10 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
     var u = D.unidades.filter(function (x) { return uid(x) === id; })[0];
     return u && u.estado === "Disponible" ? u : null;
   }
+  function engancheMinimo() { return D && D.parametros.engancheMinimo ? D.parametros.engancheMinimo : 0.15; }
   function leerEnganche() {
     var v = parseFloat($("pEng").value);
-    return isFinite(v) && v > 0 && v <= 100 ? v / 100 : null;
+    return isFinite(v) && v >= Math.round(engancheMinimo() * 1000) / 10 && v <= 100 ? v / 100 : null;
   }
   function cotizacionActual(u) {
     var n = parseInt($("nCuotas").value, 10);
@@ -494,7 +496,7 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
     var u = unidadActual();
     var engMal = leerEnganche() === null, avE = $("avisoEng");
     avE.hidden = !engMal;
-    if (engMal) { txt("avisoEng", "Escribe un porcentaje de enganche entre 1 y 100."); u = null; }
+    if (engMal) { txt("avisoEng", "El enganche mínimo es " + pct(engancheMinimo()) + ". Escribe un porcentaje entre " + (Math.round(engancheMinimo() * 1000) / 10) + " y 100."); u = null; }
     var listo = !!u;
     if (u) {
       var qv = cotizacionActual(u);
