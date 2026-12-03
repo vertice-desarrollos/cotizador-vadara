@@ -198,13 +198,14 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
     <div class="panel">
       <h2>Condiciones</h2>
       <div class="fila">
-        <div class="campo"><span>Enganche</span>
-          <span class="seg" role="group" aria-label="Porcentaje de enganche" id="segEng"></span>
-        </div>
+        <label for="pEng">Enganche (%)
+          <input id="pEng" type="number" inputmode="decimal" min="1" max="100" step="0.5">
+        </label>
         <label for="nCuotas">No. de cuotas de enganche
           <input id="nCuotas" type="number" inputmode="numeric" min="1" max="60" step="1">
         </label>
       </div>
+      <div class="aviso" id="avisoEng" hidden></div>
       <label for="extras">Extras o ajustes ($)
         <input id="extras" type="number" inputmode="decimal" step="0.01" value="0">
       </label>
@@ -344,7 +345,6 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
   var $ = function (id) { return document.getElementById(id); };
   var D = null;            // inventario cargado
   var modo = "inv";        // inv | man
-  var enganchePct = null;
   var downloads = null;
 
   function money(n) { return "$ " + Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -421,18 +421,7 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
 
   function iniciarControles() {
     var P = D.parametros;
-    var seg = $("segEng"); seg.textContent = "";
-    P.engancheOpciones.forEach(function (p) {
-      var b = document.createElement("button"); b.type = "button"; b.textContent = pct(p);
-      b.setAttribute("aria-pressed", String(p === P.enganche));
-      b.addEventListener("click", function () {
-        enganchePct = p;
-        Array.prototype.forEach.call(seg.children, function (x) { x.setAttribute("aria-pressed", String(x === b)); });
-        render();
-      });
-      seg.appendChild(b);
-    });
-    enganchePct = P.enganche;
+    $("pEng").value = Math.round(P.enganche * 1000) / 10;
     $("nCuotas").value = P.cuotasEnganche;
     var sn = $("mNivel"); sn.textContent = ""; P.niveles.forEach(function (n) { opt(sn, n, "Nivel " + n); });
     var sv = $("mVista"); sv.textContent = ""; Object.keys(P.vistas).forEach(function (v) { opt(sv, v, v); });
@@ -484,9 +473,13 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
     var u = D.unidades.filter(function (x) { return uid(x) === id; })[0];
     return u && u.estado === "Disponible" ? u : null;
   }
+  function leerEnganche() {
+    var v = parseFloat($("pEng").value);
+    return isFinite(v) && v > 0 && v <= 100 ? v / 100 : null;
+  }
   function cotizacionActual(u) {
     var n = parseInt($("nCuotas").value, 10);
-    return Calc.cotizar(D.parametros, u, { extras: numVal("extras"), enganchePct: enganchePct, cuotas: n > 0 ? n : 0 });
+    return Calc.cotizar(D.parametros, u, { extras: numVal("extras"), enganchePct: leerEnganche(), cuotas: n > 0 ? n : 0 });
   }
   function etiquetaApto(u) { return u.manual ? u.apto : uid(u); }
   function cliente() { return (val("cNombres") + " " + val("cApellidos")).trim(); }
@@ -499,11 +492,19 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
     var o = val("obs"); $("hObsW").hidden = !o; txt("hObs", o);
     if (!D) return;
     var u = unidadActual();
+    var engMal = leerEnganche() === null, avE = $("avisoEng");
+    avE.hidden = !engMal;
+    if (engMal) { txt("avisoEng", "Escribe un porcentaje de enganche entre 1 y 100."); u = null; }
     var listo = !!u;
+    if (u) {
+      var qv = cotizacionActual(u);
+      if (qv.fraccionar < 0) { avE.hidden = false; txt("avisoEng", "Con ese porcentaje el enganche (" + money(qv.enganche) + ") es menor que la reserva (" + money(qv.reserva) + "). Sube el porcentaje."); listo = false; }
+    }
     $("btnPDF").disabled = !listo; $("btnCopiar").disabled = !listo;
     var ids = ["dApto","dHab","dInt","dBalc","dParq","dBod","dTotal","pLista","pExtras","pTotal","eMonto","eCuotas","eReserva","eCuota","eFrac","eSaldo","sinImp"];
     if (!u) {
       ids.forEach(function (i) { txt(i, "—"); });
+      txt("eLbl", "Enganche");
       txt("dExtra", ""); txt("pNotas", ""); $("finBody").textContent = "";
       $("plantaImg").hidden = true; txt("plantaMsg", modo === "man" ? "La cotización manual no lleva planta." : "Elige un apartamento para ver su planta.");
       txt("plantaTit", "Planta");
@@ -671,7 +672,7 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
     setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
   }
   function generarPDF() {
-    var u = unidadActual(); if (!u) return;
+    var u = unidadActual(); if (!u || leerEnganche() === null) return;
     var q = cotizacionActual(u);
     if (!window.jspdf) { txt("msg", "No se pudo cargar el generador de PDF. Recarga la página."); return; }
     $("btnPDF").disabled = true; txt("msg", "Generando PDF…");
@@ -701,11 +702,11 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
         else if (c) txt("msg", "La descarga no está disponible en esta vista. Usa Copiar resumen o abre el cotizador en claude.ai.");
         else txt("msg", "No se pudo generar el PDF. Vuelve a intentar.");
       })
-      .then(function () { $("btnPDF").disabled = !unidadActual(); });
+      .then(function () { render(); });
   }
 
   function resumen() {
-    var u = unidadActual(); if (!u) return "";
+    var u = unidadActual(); if (!u || leerEnganche() === null) return "";
     var q = cotizacionActual(u), L = [];
     L.push("*" + D.proyecto.toUpperCase() + " · Apartamento " + etiquetaApto(u) + "*");
     if (cliente()) L.push("Cliente: " + cliente());
@@ -737,7 +738,7 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
   $("modoMan").addEventListener("click", function () { setModo("man"); });
   ["fHab", "fVista"].forEach(function (i) { $(i).addEventListener("change", function () { llenarAptos(); render(); }); });
   $("selApto").addEventListener("change", function () { $("avisoApto").hidden = true; render(); });
-  ["mInt","mBalc","mNivel","mVista","cNombres","cApellidos","cTel","cEmail","nCuotas","extras","notasExtras","obs","aNombre","aEmail"].forEach(function (i) {
+  ["mInt","mBalc","mNivel","mVista","cNombres","cApellidos","cTel","cEmail","pEng","nCuotas","extras","notasExtras","obs","aNombre","aEmail"].forEach(function (i) {
     $(i).addEventListener("input", function () {
       if (i === "aNombre" || i === "aEmail") { try { localStorage.setItem("cot_" + i, $(i).value); } catch (e) {} }
       render();
