@@ -27,7 +27,9 @@
     var area = e.int + e.balc;
     var m2 = precioM2(P, e.nivel, e.vista);
     var unidad = m2 * area;
-    var parqueos = nParq * P.precioParqueo;
+    /* Parqueos de la cotización manual: los del mínimo a un precio y los extra a otro. */
+    var pParq = m.precioParqueo || 20000, pExtra = m.precioParqueoExtra || 25000;
+    var parqueos = min.parq * pParq + (nParq - min.parq) * pExtra;
     var bodega = bodA * P.precioBodegaM2;
     var base = unidad + parqueos + bodega;
     var conHonorarios = base * (1 + P.honorarios);
