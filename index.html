@@ -179,6 +179,17 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
             <select id="mVista"></select>
           </label>
         </div>
+        <div class="fila tres">
+          <label for="mHab">Habitaciones
+            <select id="mHab"><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option></select>
+          </label>
+          <label for="mParq">Parqueos
+            <select id="mParq"></select>
+          </label>
+          <label for="mBod">Bodegas
+            <select id="mBod"></select>
+          </label>
+        </div>
         <p class="nota" id="mFijo"></p>
       </div>
     </div>
@@ -313,7 +324,7 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
 
 <script src="jspdf.umd.min.js"></script>
 <script src="config.js"></script>
-<script src="calc.js"></script>
+<script src="calc.js?v=3"></script>
 <script>
 (function () {
   "use strict";
@@ -426,7 +437,8 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
     $("nCuotas").value = P.cuotasEnganche;
     var sn = $("mNivel"); sn.textContent = ""; P.niveles.forEach(function (n) { opt(sn, n, "Nivel " + n); });
     var sv = $("mVista"); sv.textContent = ""; Object.keys(P.vistas).forEach(function (v) { opt(sv, v, v); });
-    txt("mFijo", "Fijo: " + P.manual.hab + " habitaciones · " + P.manual.parq + " parqueos · " + P.manual.bod + " bodega · sin planta en el PDF.");
+    $("mHab").value = String(P.manual.hab); llenarMinimos(true);
+    txt("mFijo", "Mínimo: 2 o 3 habitaciones llevan 2 parqueos y 1 bodega; 1 habitación lleva 1 parqueo y 1 bodega. Sin planta en el PDF.");
     var habs = {}, vistas = {};
     D.unidades.forEach(function (u) { if (u.estado === "Disponible") { habs[u.hab] = 1; vistas[u.vista] = 1; } });
     Object.keys(habs).sort().forEach(function (h) { opt($("fHab"), h, h + " habitaciones"); });
@@ -462,13 +474,25 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
     }
   }
 
+  /* Parqueos y bodegas de la cotización manual: nunca por debajo del mínimo según habitaciones. */
+  function llenarMinimos(reiniciar) {
+    var min = Calc.minimosManual(parseInt($("mHab").value, 10));
+    [["mParq", min.parq, 4], ["mBod", min.bod, 3]].forEach(function (c) {
+      var s = $(c[0]), actual = parseInt(s.value, 10);
+      s.textContent = "";
+      for (var n = c[1]; n <= c[2]; n++) opt(s, n, n);
+      s.value = String(!reiniciar && isFinite(actual) && actual >= c[1] && actual <= c[2] ? actual : c[1]);
+    });
+  }
+
   /* ---------- unidad y cotización actuales ---------- */
   function unidadActual() {
     if (!D) return null;
     if (modo === "man") {
       var a = numVal("mInt"), b = numVal("mBalc");
       if (a < 1) return null;
-      return Calc.unidadManual(D.parametros, { int: a, balc: Math.max(0, b), nivel: parseInt($("mNivel").value, 10), vista: $("mVista").value });
+      return Calc.unidadManual(D.parametros, { int: a, balc: Math.max(0, b), nivel: parseInt($("mNivel").value, 10), vista: $("mVista").value,
+        hab: parseInt($("mHab").value, 10), parq: parseInt($("mParq").value, 10), bod: parseInt($("mBod").value, 10) });
     }
     var id = $("selApto").value; if (!id) return null;
     var u = D.unidades.filter(function (x) { return uid(x) === id; })[0];
@@ -519,7 +543,7 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
     if (u.terr) extra.push(ETQ_TERR + ": " + m2(u.terr));
     if (u.adic) extra.push("Área adicional interior: " + m2(u.adic));
     if (!u.manual) extra.push("Nivel " + u.nivel + " · Vista " + u.vista + " · " + u.parq + " parqueo" + (u.parq === 1 ? "" : "s") + " · " + u.bod + " bodega" + (u.bod === 1 ? "" : "s"));
-    else extra.push("Vista " + u.vista + " · " + u.parq + " parqueos · " + u.bod + " bodega");
+    else extra.push("Vista " + u.vista + " · " + u.parq + " parqueo" + (u.parq === 1 ? "" : "s") + " · " + u.bod + " bodega" + (u.bod === 1 ? "" : "s"));
     txt("dExtra", extra.join("  ·  "));
     txt("pLista", money(q.precioLista)); txt("pExtras", money(q.extras)); txt("pNotas", val("notasExtras")); txt("pTotal", money(q.total));
     txt("eLbl", "Enganche (" + pct(q.enganchePct) + ")"); txt("eMonto", money(q.enganche)); txt("eCuotas", q.cuotas || "—");
@@ -713,7 +737,7 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
     L.push("*" + D.proyecto.toUpperCase() + " · Apartamento " + etiquetaApto(u) + "*");
     if (cliente()) L.push("Cliente: " + cliente());
     L.push(u.hab + " habitaciones · " + m2(u.int) + " interior · " + m2(u.balc) + " balcón" + (u.terr ? " · " + m2(u.terr) + " " + ETQ_TERR.toLowerCase() : ""));
-    L.push(u.parq + " parqueo" + (u.parq === 1 ? "" : "s") + " · " + u.bod + " bodega · Área total " + m2(q.areaTotal));
+    L.push(u.parq + " parqueo" + (u.parq === 1 ? "" : "s") + " · " + u.bod + " bodega" + (u.bod === 1 ? "" : "s") + " · Área total " + m2(q.areaTotal));
     L.push("");
     L.push("*Precio total: " + money(q.total) + "*");
     L.push("Enganche " + pct(q.enganchePct) + ": " + money(q.enganche));
@@ -740,6 +764,8 @@ ul.cond { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--tinta-2
   $("modoMan").addEventListener("click", function () { setModo("man"); });
   ["fHab", "fVista"].forEach(function (i) { $(i).addEventListener("change", function () { llenarAptos(); render(); }); });
   $("selApto").addEventListener("change", function () { $("avisoApto").hidden = true; render(); });
+  $("mHab").addEventListener("change", function () { llenarMinimos(true); render(); });
+  ["mParq", "mBod"].forEach(function (i) { $(i).addEventListener("change", render); });
   ["mInt","mBalc","mNivel","mVista","cNombres","cApellidos","cTel","cEmail","pEng","nCuotas","extras","notasExtras","obs","aNombre","aEmail"].forEach(function (i) {
     $(i).addEventListener("input", function () {
       if (i === "aNombre" || i === "aEmail") { try { localStorage.setItem("cot_" + i, $(i).value); } catch (e) {} }

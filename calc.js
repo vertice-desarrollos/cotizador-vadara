@@ -15,14 +15,20 @@
     return base * (1 + (P.vistas[vista] || 0));
   }
 
+  /* Mínimo de la cotización manual: 2 o 3 habitaciones llevan 2 parqueos y 1 bodega; 1 habitación, 1 parqueo y 1 bodega. */
+  function minimosManual(hab) { return { parq: hab >= 2 ? 2 : 1, bod: 1 }; }
+
   /* Cotización manual: área que no está en el inventario. */
   function unidadManual(P, e) {
     var m = P.manual;
+    var hab = e.hab || m.hab, min = minimosManual(hab);
+    var nParq = Math.max(min.parq, e.parq || 0), nBod = Math.max(min.bod, e.bod || 0);
+    var bodA = nBod * (m.bodA / m.bod);
     var area = e.int + e.balc;
     var m2 = precioM2(P, e.nivel, e.vista);
     var unidad = m2 * area;
-    var parqueos = m.parq * P.precioParqueo;
-    var bodega = m.bodA * P.precioBodegaM2;
+    var parqueos = nParq * P.precioParqueo;
+    var bodega = bodA * P.precioBodegaM2;
     var base = unidad + parqueos + bodega;
     var conHonorarios = base * (1 + P.honorarios);
     var antes = !!P.aumentoAntesDeImpuestos;
@@ -34,8 +40,8 @@
       apto: "Nivel " + e.nivel + " - Manual " + area.toFixed(2) + " m²",
       tipo: "Manual", nivel: e.nivel, vista: e.vista, estado: "Disponible",
       int: e.int, balc: e.balc, terr: 0, adic: 0, total: area,
-      bodA: m.bodA, hab: m.hab, parq: m.parq, bod: m.bod,
-      parqA: m.parq * P.areaParqueo,
+      bodA: bodA, hab: hab, parq: nParq, bod: nBod,
+      parqA: nParq * P.areaParqueo,
       iva: iva, timbre: timbre,
       precio: conHonorarios + iva + timbre + (antes ? 0 : P.aumentoDescuento)
     };
@@ -68,7 +74,7 @@
     };
   }
 
-  var api = { pmt: pmt, precioM2: precioM2, unidadManual: unidadManual, cotizar: cotizar };
+  var api = { pmt: pmt, precioM2: precioM2, minimosManual: minimosManual, unidadManual: unidadManual, cotizar: cotizar };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Calc = api;
 })(typeof window !== "undefined" ? window : this);
