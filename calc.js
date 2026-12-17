@@ -25,7 +25,8 @@
     var nParq = Math.max(min.parq, e.parq || 0), nBod = Math.max(min.bod, e.bod || 0);
     var bodA = nBod * (m.bodA / m.bod);
     var area = e.int + e.balc;
-    var m2 = precioM2(P, e.nivel, e.vista);
+    /* Incremento sobre la matriz que el Control de Ventas aplica a las unidades disponibles (si el proyecto lo tiene). */
+    var m2 = precioM2(P, e.nivel, e.vista) * (1 + (m.incrementoM2 || 0));
     var unidad = m2 * area;
     /* Parqueos de la cotización manual: los del mínimo a un precio y los extra a otro. */
     var pParq = m.precioParqueo || 20000, pExtra = m.precioParqueoExtra || 25000;
